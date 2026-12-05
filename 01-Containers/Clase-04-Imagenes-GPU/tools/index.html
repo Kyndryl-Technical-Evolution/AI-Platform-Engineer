@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>llama-aiple · GPU vs CPU</title>
+
+<style>
+  :root {
+    /* Paleta Kyndryl: Warm Red #FF462D, Spruce #29707A, Skye #E4F4F1 (fondo con tinte),
+       Spring Green #4CDD84, Deep Forest #042315, Earth #9E9287, Dark Stone #3D3C3C */
+    color-scheme: light;
+    --bg: #e9f5f2;
+    --panel: #ffffff;
+    --panel2: #f3faf8;
+    --border: #c9e0db;
+    --text: #3d3c3c;
+    --head: #042315;
+    --muted: #4f6a66;
+    --text2: #3d3c3c;
+    --brand: #ff462d;
+    --accent: #042315;
+    --on-accent: #ffffff;
+    --on-tag: #ffffff;
+    --info: #29707a;
+    --gpu: #29707a;
+    --cpu: #ff462d;
+    --red: #d6361f;
+    --tint: rgba(41,112,122,.06);
+    --shadow: rgba(4,35,21,.22);
+    --glow-gpu: rgba(41,112,122,.16);
+    --glow-cpu: rgba(255,70,45,.12);
+    --vs-a: #ffffff;
+    --vs-b: #e4f4f1;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121313;
+    --panel: #1b1c1c;
+    --panel2: #252626;
+    --border: #3a3b3b;
+    --text: #f2f1ee;
+    --head: #ffffff;
+    --muted: #a8a9a6;
+    --text2: #dcdad4;
+    --brand: #ff462d;
+    --accent: #4cdd84;
+    --on-accent: #042315;
+    --on-tag: #042315;
+    --info: #4cdd84;
+    --gpu: #4cdd84;
+    --cpu: #ff6a4d;
+    --red: #ff6b55;
+    --tint: rgba(255,255,255,.04);
+    --shadow: rgba(0,0,0,.6);
+    --glow-gpu: rgba(76,221,132,.07);
+    --glow-cpu: rgba(255,70,45,.10);
+    --vs-a: #333434;
+    --vs-b: #151616;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--text);
+    font-family: "TWK Everett", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    border-top: 5px solid var(--brand);
+    background:
+      radial-gradient(900px 420px at 15% -10%, var(--glow-gpu), transparent 60%),
+      radial-gradient(900px 420px at 85% -10%, var(--glow-cpu), transparent 60%),
+      var(--bg);
+    min-height: 100vh;
+  }
+  .container { max-width: 1500px; margin: auto; padding: 26px; }
+
+  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.3px; color: var(--head); }
+  h1 span.g { color: var(--gpu); } h1 span.c { color: var(--cpu); }
+  .subtitle { color: var(--muted); margin-top: 5px; font-size: 14px; }
+  .head-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 20px;
+    font-size: 12.5px; color: var(--muted); background: var(--tint); white-space: nowrap;
+  }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.online { color: var(--gpu); border-color: color-mix(in srgb, var(--gpu) 40%, transparent); } .pill.online::before { background: var(--gpu); }
+  .pill.offline { color: var(--red); border-color: color-mix(in srgb, var(--red) 40%, transparent); } .pill.offline::before { background: var(--red); }
+  .pill.busy { color: var(--info); border-color: color-mix(in srgb, var(--info) 40%, transparent); } .pill.busy::before { background: var(--info); animation: pulse 1s infinite; }
+  .pill.loaded { color: var(--gpu); } .pill.loaded::before { background: var(--gpu); }
+  @keyframes pulse { 50% { opacity: .25; transform: scale(1.5); } }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+  .panel h3 { margin: 0 0 14px; font-size: 13px; letter-spacing: .08em; color: var(--head); font-weight: 600; text-transform: uppercase; }
+
+  label { display: block; color: var(--muted); font-size: 11.5px; letter-spacing: .06em; margin-bottom: 6px; text-transform: uppercase; }
+  select, textarea, input[type=text] {
+    width: 100%; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px; padding: 10px; font: inherit; font-size: 14px;
+  }
+  textarea { resize: vertical; min-height: 84px; }
+  select:focus, textarea:focus, input:focus { outline: 2px solid var(--info); }
+
+  .controls { display: grid; grid-template-columns: 220px 150px 150px 1fr; gap: 16px; }
+  .controls .full { grid-column: 1 / -1; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .chip {
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 16px; padding: 4px 12px; font-size: 12px; cursor: pointer; margin: 0;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+
+  .options { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; margin-top: 14px; font-size: 13px; color: var(--muted); }
+  .options label { display: inline-flex; align-items: center; gap: 7px; margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; cursor: pointer; }
+  .options input { accent-color: var(--accent); }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  button {
+    background: var(--accent); color: var(--on-accent); border: 0; border-radius: 9px;
+    padding: 11px 20px; font-weight: 700; cursor: pointer; font-size: 14px; font-family: inherit;
+  }
+  button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); font-weight: 600; }
+  button.danger { background: color-mix(in srgb, var(--red) 15%, transparent); color: var(--red); border: 1px solid color-mix(in srgb, var(--red) 40%, transparent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.chip { padding: 4px 12px; font-weight: 500; }
+
+  details.settings { margin-bottom: 18px; }
+  details.settings summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .urls { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+
+  /* ---------- arena ---------- */
+  .arena { display: grid; grid-template-columns: 1fr 190px 1fr; gap: 18px; align-items: stretch; margin-bottom: 18px; }
+  .card {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, var(--panel)), var(--panel) 40%);
+    border: 1px solid var(--border); border-top: 3px solid var(--c);
+    border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0;
+  }
+  .card.winner { box-shadow: 0 0 0 1px var(--c), 0 0 34px color-mix(in srgb, var(--c) 28%, transparent); }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .tag { display: inline-block; font-weight: 800; font-size: 12px; letter-spacing: .12em; color: var(--on-tag); background: var(--c); padding: 3px 10px; border-radius: 6px; }
+  .card h2 { margin: 8px 0 2px; font-size: 17px; }
+  .card small { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+  .badges { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+
+  .speed { display: flex; align-items: baseline; gap: 10px; }
+  .speed-num { font-size: 56px; font-weight: 800; line-height: 1; color: var(--c); font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+  .speed-unit { color: var(--muted); font-size: 14px; }
+  .meter, .progress { height: 10px; background: var(--panel2); border-radius: 6px; overflow: hidden; }
+  .progress { height: 5px; }
+  .meter > div, .progress > div { height: 100%; width: 0; background: var(--c); border-radius: 6px; transition: width .15s linear; }
+  .progress > div { opacity: .55; }
+  .prog-label { color: var(--muted); font-size: 12px; margin-top: -8px; display: flex; justify-content: space-between; }
+
+  .mgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .m { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .m .k { color: var(--muted); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+  .m .v { font-size: 20px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .m .v small { font-size: 11px; font-weight: 500; color: var(--muted); font-family: inherit; }
+  .m .d { color: var(--muted); font-size: 11px; line-height: 1.35; margin-top: 6px; }
+  .m { cursor: help; }
+  .speed-label { color: var(--muted); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: -6px; }
+  .speed-label b { color: var(--c); }
+
+  /* ---------- ayuda flotante ---------- */
+  .help-fab {
+    position: fixed; right: 22px; bottom: 22px; z-index: 50;
+    width: 48px; height: 48px; margin: 0; padding: 0; border-radius: 50%;
+    background: var(--accent); color: var(--on-accent); font-size: 24px; font-weight: 800; line-height: 1;
+    box-shadow: 0 6px 24px var(--shadow), 0 0 0 4px color-mix(in srgb, var(--accent) 20%, transparent);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .help-fab:hover { transform: scale(1.07); }
+  .help-fab.open { background: var(--panel2); color: var(--text); border: 1px solid var(--border); box-shadow: 0 6px 24px var(--shadow); }
+  .help-panel {
+    position: fixed; right: 22px; bottom: 84px; z-index: 49;
+    width: min(400px, calc(100vw - 44px)); max-height: calc(100vh - 120px);
+    display: flex; flex-direction: column;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 18px 50px var(--shadow);
+    transform-origin: bottom right; transition: opacity .15s ease, transform .15s ease;
+  }
+  .help-panel.closed { opacity: 0; transform: scale(.96) translateY(8px); pointer-events: none; visibility: hidden; }
+  .help-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 700; font-size: 14px; }
+  .help-close { margin: 0; padding: 2px 10px; background: transparent; color: var(--muted); font-size: 22px; font-weight: 400; line-height: 1.2; border-radius: 6px; }
+  .help-close:hover { color: var(--text); background: var(--panel2); }
+  .help-body { overflow-y: auto; padding: 12px 16px 16px; display: grid; gap: 10px; }
+  .help-body .g { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 11px 13px; font-size: 13px; line-height: 1.5; color: var(--text2); }
+  .help-body .g > b { display: block; color: var(--text); margin-bottom: 4px; font-size: 13.5px; }
+  .help-body .g b.in { display: inline; color: var(--text); }
+  .help-body .g i { color: var(--muted); font-style: normal; }
+  .help-body .formula { text-align: center; }
+  .help-body .formula code { color: var(--info); }
+  .help-hint { color: var(--muted); font-size: 11.5px; text-align: center; padding-top: 2px; }
+
+  .out { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; flex: 1; min-height: 140px; display: flex; flex-direction: column; }
+  .out-head { color: var(--muted); font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 8px; }
+  .out pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: 13px/1.55 inherit; font-family: inherit; max-height: 230px; overflow: auto; color: var(--text2); }
+  .error { color: var(--red); }
+
+  .vs { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+  .vs-circle {
+    width: 150px; height: 150px; border-radius: 50%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 30% 25%, var(--vs-a), var(--vs-b));
+    border: 2px solid var(--border); position: relative;
+  }
+  .vs-circle.hot { border-color: var(--gpu); box-shadow: 0 0 40px color-mix(in srgb, var(--gpu) 22%, transparent); }
+  .vs-circle.cold { border-color: var(--cpu); box-shadow: 0 0 40px color-mix(in srgb, var(--cpu) 22%, transparent); }
+  .vs-label { color: var(--muted); font-size: 11px; letter-spacing: .25em; font-weight: 700; }
+  .vs-num { font-size: 36px; font-weight: 800; line-height: 1.05; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .vs-text { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+  .vs-text b { color: var(--text); }
+  .vs-run { font-size: 12px; color: var(--muted); }
+
+  /* ---------- comparativa ---------- */
+  .bars { display: grid; gap: 18px; }
+  .bar-row { display: grid; grid-template-columns: 210px 1fr 90px; gap: 14px; align-items: center; }
+  .bar-title { font-size: 13.5px; font-weight: 600; }
+  .bar-title small { display: block; color: var(--muted); font-weight: 400; font-size: 11.5px; margin-top: 2px; }
+  .bar-pair { display: grid; gap: 6px; }
+  .bar { display: flex; align-items: center; gap: 10px; }
+  .bar-track { flex: 1; height: 18px; background: var(--panel2); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 0; border-radius: 5px; transition: width .5s ease; }
+  .bar-fill.gpu { background: linear-gradient(90deg, color-mix(in srgb, var(--gpu) 70%, #000), var(--gpu)); }
+  .bar-fill.cpu { background: linear-gradient(90deg, color-mix(in srgb, var(--cpu) 70%, #000), var(--cpu)); }
+  .bar-val { width: 84px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; }
+  .bar-factor { font-size: 18px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+  .bar-factor small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 500; }
+
+  /* ---------- historial ---------- */
+  .hist { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px; align-items: start; }
+  .chart-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 13px; color: var(--muted); }
+  .chart-head label { display: inline-flex; align-items: center; gap: 6px; margin: 0; text-transform: none; letter-spacing: 0; font-size: 12.5px; cursor: pointer; }
+  svg.chart { width: 100%; height: auto; background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
+  th:first-child, td:first-child { text-align: left; }
+  td.g { color: var(--gpu); } td.c { color: var(--cpu); }
+  .empty { color: var(--muted); font-size: 13px; padding: 14px 0; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+
+  .note { color: var(--muted); font-size: 12px; line-height: 1.6; }
+  .note b { color: var(--text); }
+  .hidden { display: none !important; }
+
+  @media (max-width: 1100px) {
+    .arena { grid-template-columns: 1fr; }
+    .vs { flex-direction: row; justify-content: center; }
+    .controls { grid-template-columns: 1fr 1fr; }
+    .hist { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 1fr; }
+    .urls { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+  <div>
+    <h1>llama-aiple · <span class="g">GPU</span> vs <span class="c">CPU</span></h1>
+    <div class="subtitle">Dos contenedores con la misma imagen y los mismos modelos, medidos uno frente al otro</div>
+  </div>
+  <div class="head-right">
+    <span class="pill" id="globalStatus">Comprobando servidores…</span>
+    <button type="button" class="chip theme-btn" id="themeBtn" aria-label="Cambiar entre tema claro y oscuro"></button>
+  </div>
+</header>
+
+<details class="settings">
+  <summary>⚙ Conexiones</summary>
+  <div class="urls">
+    <div><label for="url-gpu">URL del contenedor GPU</label><input type="text" id="url-gpu" spellcheck="false"></div>
+    <div><label for="url-cpu">URL del contenedor CPU</label><input type="text" id="url-cpu" spellcheck="false"></div>
+  </div>
+</details>
+
+<section class="panel">
+  <h3>Prueba</h3>
+  <div class="controls">
+    <div>
+      <label for="model">Modelo</label>
+      <select id="model"><option value="">Comprobando…</option></select>
+    </div>
+    <div>
+      <label for="maxTokens">Tokens máximos</label>
+      <select id="maxTokens">
+        <option>64</option><option>128</option><option selected>200</option><option>256</option><option>512</option>
+      </select>
+    </div>
+    <div>
+      <label for="runs">Repeticiones</label>
+      <select id="runs"><option>1</option><option selected>3</option><option>5</option><option>10</option></select>
+    </div>
+    <div>
+      <label>Ejemplos de prompt</label>
+      <div class="chips" id="presets"></div>
+    </div>
+    <div class="full">
+      <label for="prompt">Prompt</label>
+      <textarea id="prompt"></textarea>
+    </div>
+  </div>
+
+  <div class="options">
+    <label><input type="radio" name="mode" value="seq" checked> Secuencial (recomendado: no compiten por la CPU)</label>
+    <label><input type="radio" name="mode" value="par"> Simultáneo (efecto «carrera»)</label>
+    <label><input type="checkbox" id="warm" checked> Precargar el modelo antes de medir</label>
+  </div>
+
+  <div class="actions">
+    <button id="runButton">▶ Ejecutar benchmark</button>
+    <button id="stopButton" class="danger hidden">■ Detener</button>
+    <button id="clearButton" class="secondary">Limpiar historial</button>
+    <button id="copyButton" class="secondary">Copiar resumen</button>
+  </div>
+</section>
+
+<section class="arena" id="arena"></section>
+
+<section class="panel">
+  <h3>Comparativa <span id="cmpInfo" style="text-transform:none;letter-spacing:0"></span></h3>
+  <div class="empty" id="cmpEmpty">Ejecuta el benchmark para ver la comparación.</div>
+  <div class="bars hidden" id="bars"></div>
+</section>
+
+<section class="panel">
+  <h3>Historial de ejecuciones</h3>
+  <div class="hist">
+    <div>
+      <div class="chart-head">
+        <span>Generación por ejecución (tokens escritos por segundo)</span>
+        <label><input type="checkbox" id="logScale"> escala logarítmica</label>
+      </div>
+      <svg class="chart" id="chart" viewBox="0 0 640 260" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="legend"><span><i style="background:var(--gpu)"></i>GPU</span><span><i style="background:var(--cpu)"></i>CPU</span></div>
+    </div>
+    <div>
+      <div class="empty" id="histEmpty">Sin ejecuciones todavía.</div>
+      <div class="chart-head hidden" id="histCaption" style="margin-top:0"><span>Generación por ejecución (tokens escritos por segundo)</span></div>
+      <table id="histTable" class="hidden">
+        <thead><tr><th>#</th><th>Modelo</th><th>GPU t/s</th><th>CPU t/s</th><th>Aceleración</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="stats" id="stats"></div>
+    </div>
+  </div>
+</section>
+
+<p class="note">
+  <b>Cómo se mide con justicia:</b> el modelo se precarga con una petición de 1 token (el servidor lo carga en la primera petición);
+  cada petición usa <code>temperature: 0</code> y <code>cache_prompt: false</code> para no reutilizar el prompt de la ejecución anterior;
+  la velocidad es la que reporta <code>llama-server</code> (<code>timings.predicted_per_second</code>) y el tiempo al primer token se mide en el navegador.
+  La VRAM no se puede leer desde una página web: mírala con <code>docker exec llama-gpu nvidia-smi</code>.
+</p>
+
+</div>
+
+<button type="button" class="help-fab" id="helpFab" aria-label="Ayuda: cómo leer las métricas" aria-expanded="false" aria-controls="helpPanel" title="Cómo leer las métricas (?)">?</button>
+
+<aside class="help-panel closed" id="helpPanel" role="dialog" aria-label="Cómo leer las métricas">
+  <div class="help-head">
+    <span>📖 Cómo leer las métricas</span>
+    <button type="button" class="help-close" id="helpClose" aria-label="Cerrar la ayuda">×</button>
+  </div>
+  <div class="help-body">
+    <div class="g"><b>Token y «t/s»</b>
+      Un <b class="in">token</b> es un trozo de texto que el modelo lee o escribe: una palabra corta, parte de una larga o un signo.
+      Una palabra en español suele ser 1 o 2 tokens (aprox.). <b class="in">t/s</b> = <i>tokens por segundo</i>.
+    </div>
+    <div class="g"><b>Generación · el número grande</b>
+      Tokens que el modelo <b class="in">escribe</b> por segundo. Es lo que se nota al chatear: cuánto tarda en salir el texto. Más es mejor.
+    </div>
+    <div class="g"><b>Lectura del prompt</b>
+      Tokens de <b class="in">tu pregunta</b> que lee por segundo antes de responder. Es mucho más alta que la generación porque lee todo
+      <i>a la vez</i>, mientras que al escribir va un token tras otro. Más es mejor.
+    </div>
+    <div class="g"><b>Espera inicial (primer token)</b>
+      Segundos desde que envías la pregunta hasta que aparece el primer fragmento. Depende sobre todo de la lectura del prompt. Menos es mejor.
+    </div>
+    <div class="g"><b>Tiempo total</b>
+      Segundos desde que envías la pregunta hasta que termina la respuesta. Menos es mejor.
+    </div>
+    <div class="g"><b>Tamaño del prompt y tokens generados</b>
+      Cuántos tokens tiene tu pregunta y cuántos escribió el modelo. No son velocidades: son cantidades. El tope «Tokens máximos» limita los generados.
+    </div>
+    <div class="g formula"><b>La cuenta</b>
+      Tiempo total ≈ <code>espera inicial</code> + <code>tokens generados</code> ÷ <code>generación (t/s)</code><br>
+      <i>ejemplo: 0,01 s + 200 ÷ 626 ≈ 0,33 s</i>
+    </div>
+    <div class="help-hint">Pasa el cursor sobre cualquier métrica para ver su pista · Esc cierra</div>
+  </div>
+</aside>
+
+<script>
+"use strict";
+
+const $ = id => document.getElementById(id);
+const SIDES = ["gpu", "cpu"];
+const DEFAULT_URLS = { gpu: "http://localhost:8081", cpu: "http://localhost:8082" };
+const LABELS = { gpu: "GPU", cpu: "CPU" };
+const SUBTITLE = { gpu: "llama-aiple · CUDA", cpu: "llama-aiple · solo CPU" };
+
+const PRESETS = [
+  { name: "Lab (150 palabras)", max: 200, text: "Escribe un parrafo de 150 palabras sobre contenedores." },
+  { name: "Corto", max: 64, text: "Di hola en una frase." },
+  { name: "Contenedor vs VM", max: 256, text: "Explica qué es un contenedor y cuál es su diferencia principal frente a una máquina virtual." },
+  { name: "Largo", max: 512, text: "Escribe una guía breve para un equipo de plataforma sobre cómo versionar y publicar imágenes de contenedor: tags, digests y registries." }
+];
+
+const state = {
+  urls: { ...DEFAULT_URLS },
+  running: false,
+  abort: null,
+  history: [],
+  live: { gpu: 0, cpu: 0 }
+};
+
+/* ---------------------------------------------------------------- utilidades */
+
+const fmt = (n, d = 1) => (n == null || !isFinite(n)) ? "—" : Number(n).toFixed(d);
+const base = side => state.urls[side].trim().replace(/\/+$/, "");
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+function saveSettings() {
+  try { localStorage.setItem("llama-vs", JSON.stringify({ urls: state.urls })); } catch (e) { /* sin almacenamiento */ }
+}
+function loadSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem("llama-vs") || "{}");
+    if (s.urls) SIDES.forEach(k => { if (s.urls[k]) state.urls[k] = s.urls[k]; });
+  } catch (e) { /* ignorar */ }
+}
+
+/* ---------------------------------------------------------------- tarjetas */
+
+function buildCards() {
+  const mk = side => `
+    <article class="card ${side}" id="card-${side}" style="--c: var(--${side})">
+      <div class="card-head">
+        <div>
+          <span class="tag">${LABELS[side]}</span>
+          <h2>${SUBTITLE[side]}</h2>
+          <small id="${side}-url"></small>
+        </div>
+        <div class="badges">
+          <span class="pill" id="${side}-pill">verificando</span>
+          <span class="pill" id="${side}-model">modelo —</span>
+        </div>
+      </div>
+
+      <div class="speed-label"><b>Generación</b> · velocidad al escribir la respuesta</div>
+      <div class="speed"><div class="speed-num" id="${side}-live">—</div><div class="speed-unit">tokens/s</div></div>
+      <div class="meter"><div id="${side}-meter"></div></div>
+      <div class="progress"><div id="${side}-prog"></div></div>
+      <div class="prog-label"><span id="${side}-status">En espera</span><span id="${side}-prog-label"></span></div>
+
+      <div class="mgrid">
+        <div class="m" title="Segundos desde que se envía la pregunta hasta que aparece el primer fragmento de la respuesta. Menos es mejor.">
+          <div class="k">Espera inicial</div><div class="v" id="${side}-ttft">—</div>
+          <div class="d">hasta el primer token</div></div>
+        <div class="m" title="Segundos desde que se envía la pregunta hasta que termina la respuesta. Menos es mejor.">
+          <div class="k">Tiempo total</div><div class="v" id="${side}-total">—</div>
+          <div class="d">pregunta → respuesta completa</div></div>
+        <div class="m" title="Cuántos tokens escribió el modelo. Es una cantidad, no una velocidad; el tope «Tokens máximos» la limita.">
+          <div class="k">Tokens generados</div><div class="v" id="${side}-out">—</div>
+          <div class="d">largo de la respuesta</div></div>
+        <div class="m" title="Tokens de tu pregunta que el modelo lee por segundo antes de empezar a responder. Más es mejor. No es la velocidad de escritura.">
+          <div class="k">Lectura del prompt</div><div class="v" id="${side}-promptTps">—</div>
+          <div class="d">tokens de tu pregunta leídos por segundo</div></div>
+        <div class="m" title="Cuántos tokens tiene tu pregunta. Es una cantidad, no una velocidad.">
+          <div class="k">Tamaño del prompt</div><div class="v" id="${side}-promptN">—</div>
+          <div class="d">tokens de tu pregunta</div></div>
+        <div class="m" title="Tiempo de la petición de precarga (1 token). Solo pesa la primera vez que se usa un modelo; después es casi cero.">
+          <div class="k">Carga del modelo</div><div class="v" id="${side}-load">—</div>
+          <div class="d">solo la primera vez</div></div>
+      </div>
+
+      <div class="out"><div class="out-head">Respuesta</div><pre id="${side}-text"></pre></div>
+    </article>`;
+
+  $("arena").innerHTML = mk("gpu") + `
+    <div class="vs">
+      <div class="vs-circle" id="vsCircle">
+        <div class="vs-label">VS</div>
+        <div class="vs-num" id="vsNum">—</div>
+      </div>
+      <div class="vs-text" id="vsText">Sin datos todavía</div>
+      <div class="vs-run" id="vsRun"></div>
+    </div>` + mk("cpu");
+}
+
+const setText = (id, v) => { $(id).textContent = v; };
+const setPill = (id, text, cls) => { const e = $(id); e.textContent = text; e.className = "pill " + (cls || ""); };
+
+function resetCard(side) {
+  ["ttft", "total", "out", "promptTps", "promptN"].forEach(k => setText(`${side}-${k}`, "—"));
+  setText(`${side}-live`, "—");
+  setText(`${side}-text`, "");
+  setText(`${side}-prog-label`, "");
+  $(`${side}-meter`).style.width = "0";
+  $(`${side}-prog`).style.width = "0";
+  setText(`${side}-status`, "En espera");
+  $(`card-${side}`).classList.remove("winner");
+  state.live[side] = 0;
+}
+
+function updateMeters() {
+  const top = Math.max(state.live.gpu, state.live.cpu, 1);
+  SIDES.forEach(s => { $(`${s}-meter`).style.width = Math.min(100, state.live[s] / top * 100) + "%"; });
+}
+
+/* ---------------------------------------------------------------- servidores */
+
+async function fetchModels(side) {
+  const r = await fetch(base(side) + "/v1/models", { signal: AbortSignal.timeout(4000) });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const j = await r.json();
+  return j.data.map(m => ({ id: m.id, loaded: m.status && m.status.value === "loaded" }));
+}
+
+async function refreshHealth() {
+  const res = await Promise.all(SIDES.map(s => fetchModels(s).then(m => ({ s, m }), () => ({ s, m: null }))));
+  const online = [];
+
+  res.forEach(({ s, m }) => {
+    setText(`${s}-url`, state.urls[s].replace(/^https?:\/\//, ""));
+    if (m) {
+      online.push(m);
+      if (!state.running) setPill(`${s}-pill`, "en línea", "online");
+      const loaded = m.filter(x => x.loaded).map(x => x.id);
+      const sel = $("model").value;
+      const here = m.find(x => x.id === sel);
+      setPill(`${s}-model`, here && here.loaded ? "modelo cargado" : "modelo sin cargar", here && here.loaded ? "loaded" : "");
+      $(`${s}-model`).title = loaded.length ? "Cargados: " + loaded.join(", ") : "Ninguno cargado";
+    } else {
+      setPill(`${s}-pill`, "sin conexión", "offline");
+      setPill(`${s}-model`, "modelo —", "");
+    }
+  });
+
+  const g = $("globalStatus");
+  if (online.length === 2) { g.textContent = "GPU y CPU disponibles"; g.className = "pill online"; }
+  else if (online.length === 1) { g.textContent = "Solo un servidor disponible"; g.className = "pill busy"; }
+  else { g.textContent = "Servidores no disponibles"; g.className = "pill offline"; }
+
+  fillModels(online);
+}
+
+function fillModels(online) {
+  const sel = $("model");
+  if (!online.length) return;
+  let ids = online[0].map(m => m.id);
+  online.slice(1).forEach(m => { ids = ids.filter(id => m.some(x => x.id === id)); });
+  if (!ids.length) return;
+  if ([...sel.options].map(o => o.value).join() === ids.join()) return;
+  const prev = sel.value;
+  sel.innerHTML = "";
+  ids.forEach(id => { const o = document.createElement("option"); o.value = id; o.textContent = id; sel.appendChild(o); });
+  sel.value = ids.includes(prev) ? prev : ids[0];
+}
+
+/* ---------------------------------------------------------------- peticiones */
+
+async function warmup(side, model, signal) {
+  setText(`${side}-status`, "Cargando el modelo…");
+  setPill(`${side}-pill`, "cargando modelo", "busy");
+  const t0 = performance.now();
+  const r = await fetch(base(side) + "/v1/chat/completions", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model, messages: [{ role: "user", content: "hola" }], max_tokens: 1, temperature: 0, stream: false, cache_prompt: false })
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 160));
+  await r.json();
+  const s = (performance.now() - t0) / 1000;
+  setText(`${side}-load`, fmt(s, 1) + " s");
+  setText(`${side}-status`, "Listo");
+}
+
+async function streamChat(side, model, prompt, maxTokens, signal) {
+  const t0 = performance.now();
+  let tFirst = null, chunks = 0, text = "", timings = null, usage = null;
+
+  const r = await fetch(base(side) + "/v1/chat/completions", {
+    method: "POST", signal, headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model, messages: [{ role: "user", content: prompt }],
+      temperature: 0, max_tokens: maxTokens,
+      stream: true, stream_options: { include_usage: true }, cache_prompt: false
+    })
+  });
+  if (!r.ok) throw new Error("HTTP " + r.status + " " + (await r.text()).slice(0, 160));
+
+  const reader = r.body.getReader();
+  const dec = new TextDecoder();
+  let buf = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      let d; try { d = JSON.parse(payload); } catch (e) { continue; }
+
+      const c = d.choices && d.choices[0] && d.choices[0].delta && d.choices[0].delta.content;
+      if (c) {
+        const now = performance.now();
+        if (tFirst === null) {
+          tFirst = now;
+          setText(`${side}-ttft`, fmt((now - t0) / 1000, 2) + " s");
+        }
+        chunks++;
+        text += c;
+        $(`${side}-text`).textContent = text;
+        const pre = $(`${side}-text`); pre.scrollTop = pre.scrollHeight;
+        if (chunks > 1) {
+          state.live[side] = (chunks - 1) / ((now - tFirst) / 1000);
+          setText(`${side}-live`, fmt(state.live[side], 0));
+          updateMeters();
+        }
+        setText(`${side}-out`, chunks);
+        $(`${side}-prog`).style.width = Math.min(100, chunks / maxTokens * 100) + "%";
+        setText(`${side}-prog-label`, chunks + " / " + maxTokens);
+      }
+      if (d.timings) timings = d.timings;
+      if (d.usage) usage = d.usage;
+    }
+  }
+
+  const t1 = performance.now();
+  const tm = timings || {}, us = usage || {};
+  const outN = us.completion_tokens != null ? us.completion_tokens : (tm.predicted_n != null ? tm.predicted_n : chunks);
+  const genTps = tm.predicted_per_second != null ? tm.predicted_per_second
+    : (chunks > 1 && tFirst ? (chunks - 1) / ((t1 - tFirst) / 1000) : null);
+
+  return {
+    ttft: tFirst ? (tFirst - t0) / 1000 : null,
+    total: (t1 - t0) / 1000,
+    genTps, outN,
+    promptTps: tm.prompt_per_second != null ? tm.prompt_per_second : null,
+    promptN: tm.prompt_n != null ? tm.prompt_n : us.prompt_tokens,
+    text
+  };
+}
+
+function showFinal(side, m) {
+  state.live[side] = m.genTps || 0;
+  setText(`${side}-live`, fmt(m.genTps, 0));
+  setText(`${side}-ttft`, fmt(m.ttft, 2) + " s");
+  setText(`${side}-total`, fmt(m.total, 2) + " s");
+  setText(`${side}-out`, m.outN);
+  setText(`${side}-promptTps`, fmt(m.promptTps, 0) + " t/s");
+  setText(`${side}-promptN`, m.promptN != null ? m.promptN : "—");
+  setText(`${side}-status`, "Completado");
+  setText(`${side}-prog-label`, m.outN + " tokens");
+  $(`${side}-prog`).style.width = "100%";
+  setPill(`${side}-pill`, "en línea", "online");
+  updateMeters();
+}
+
+async function runSide(side, model, prompt, maxTokens, signal) {
+  try {
+    setPill(`${side}-pill`, "generando", "busy");
+    setText(`${side}-status`, "Generando…");
+    const m = await streamChat(side, model, prompt, maxTokens, signal);
+    showFinal(side, m);
+    return m;
+  } catch (e) {
+    if (e.name === "AbortError") throw e;
+    setText(`${side}-status`, "Error");
+    setPill(`${side}-pill`, "error", "offline");
+    const pre = $(`${side}-text`);
+    pre.textContent = "";
+    const span = document.createElement("span");
+    span.className = "error";
+    span.textContent = e.message;
+    pre.appendChild(span);
+    return null;
+  }
+}
+
+/* ---------------------------------------------------------------- benchmark */
+
+function setRunning(on) {
+  state.running = on;
+  $("runButton").disabled = on;
+  $("stopButton").classList.toggle("hidden", !on);
+  $("runButton").textContent = on ? "Ejecutando…" : "▶ Ejecutar benchmark";
+  ["model", "maxTokens", "runs", "prompt"].forEach(id => { $(id).disabled = on; });
+}
+
+async function runBenchmark() {
+  if (state.running) return;
+  const model = $("model").value;
+  const prompt = $("prompt").value.trim();
+  const maxTokens = +$("maxTokens").value;
+  const runs = +$("runs").value;
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  if (!model || !prompt) return;
+
+  setRunning(true);
+  state.abort = new AbortController();
+  const signal = state.abort.signal;
+
+  try {
+    SIDES.forEach(resetCard);
+    if ($("warm").checked) {
+      const w = await Promise.allSettled(SIDES.map(s => warmup(s, model, signal)));
+      w.forEach((x, i) => {
+        if (x.status === "rejected") {
+          if (x.reason && x.reason.name === "AbortError") throw x.reason;
+          setText(`${SIDES[i]}-status`, "Error al precargar");
+          setPill(`${SIDES[i]}-pill`, "error", "offline");
+        }
+      });
+    }
+
+    let failed = false;
+    for (let i = 1; i <= runs; i++) {
+      SIDES.forEach(resetCard);
+      setText("vsRun", `Ejecución ${i} de ${runs}`);
+      const res = {};
+
+      if (mode === "seq") {
+        for (const s of SIDES) res[s] = await runSide(s, model, prompt, maxTokens, signal);
+      } else {
+        const r = await Promise.all(SIDES.map(s => runSide(s, model, prompt, maxTokens, signal)));
+        SIDES.forEach((s, k) => { res[s] = r[k]; });
+      }
+
+      if (res.gpu && res.cpu) {
+        state.history.push({ n: state.history.length + 1, model, mode, gpu: res.gpu, cpu: res.cpu });
+        markWinner(res);
+        renderAll();
+      } else {
+        failed = true;
+      }
+    }
+    if (failed) setText("vsRun", "Terminó con errores: revisa las conexiones (esa ejecución no se registró)");
+    else setText("vsRun", runs === 1 ? "1 ejecución completada" : `${runs} ejecuciones completadas`);
+  } catch (e) {
+    if (e.name === "AbortError") {
+      SIDES.forEach(s => {
+        if ($(`${s}-status`).textContent !== "Completado") setText(`${s}-status`, "Cancelado");
+        setPill(`${s}-pill`, "en línea", "online");
+      });
+      setText("vsRun", "Cancelado");
+    } else {
+      setText("vsRun", "Error: " + e.message);
+    }
+  } finally {
+    setRunning(false);
+    refreshHealth();
+  }
+}
+
+function markWinner(res) {
+  if (!res.gpu.genTps || !res.cpu.genTps) return;
+  $("card-" + (res.gpu.genTps >= res.cpu.genTps ? "gpu" : "cpu")).classList.add("winner");
+}
+
+/* ---------------------------------------------------------------- resultados */
+
+function avg(side, key) { return mean(state.history.map(h => h[side][key]).filter(v => v != null && isFinite(v))); }
+
+const METRICS = [
+  { key: "genTps", title: "Generación", sub: "tokens que escribe por segundo · más es mejor", higher: true, unit: " t/s", d: 1 },
+  { key: "ttft", title: "Espera inicial (primer token)", sub: "segundos hasta ver la primera palabra · menos es mejor", higher: false, unit: " s", d: 2 },
+  { key: "total", title: "Tiempo total de la respuesta", sub: "segundos de pregunta a respuesta completa · menos es mejor", higher: false, unit: " s", d: 2 },
+  { key: "promptTps", title: "Lectura del prompt", sub: "tokens de tu pregunta que lee por segundo · más es mejor", higher: true, unit: " t/s", d: 0 }
+];
+
+function renderCompare() {
+  const n = state.history.length;
+  $("cmpEmpty").classList.toggle("hidden", n > 0);
+  $("bars").classList.toggle("hidden", n === 0);
+  $("cmpInfo").textContent = n ? `· promedio de ${n} ${n > 1 ? "ejecuciones" : "ejecución"}` : "";
+  if (!n) return;
+
+  $("bars").innerHTML = "";
+  METRICS.forEach(M => {
+    const g = avg("gpu", M.key), c = avg("cpu", M.key);
+    if (g == null || c == null) return;
+    const top = Math.max(g, c);
+    const factor = M.higher ? g / c : c / g;
+    const gpuWins = factor >= 1;
+
+    const row = document.createElement("div");
+    row.className = "bar-row";
+
+    const title = document.createElement("div");
+    title.className = "bar-title";
+    title.textContent = M.title;
+    const sub = document.createElement("small");
+    sub.textContent = M.sub;
+    title.appendChild(sub);
+
+    const pair = document.createElement("div");
+    pair.className = "bar-pair";
+    [["gpu", g], ["cpu", c]].forEach(([side, v]) => {
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      const track = document.createElement("div");
+      track.className = "bar-track";
+      const fill = document.createElement("div");
+      fill.className = "bar-fill " + side;
+      track.appendChild(fill);
+      const val = document.createElement("div");
+      val.className = "bar-val";
+      val.textContent = fmt(v, M.d) + M.unit;
+      bar.append(track, val);
+      pair.appendChild(bar);
+      requestAnimationFrame(() => { fill.style.width = Math.max(2, v / top * 100) + "%"; });
+    });
+
+    const fac = document.createElement("div");
+    fac.className = "bar-factor";
+    fac.style.color = gpuWins ? "var(--gpu)" : "var(--cpu)";
+    fac.textContent = fmt(gpuWins ? factor : 1 / factor, 1) + "×";
+    const who = document.createElement("small");
+    who.textContent = gpuWins ? "a favor de GPU" : "a favor de CPU";
+    fac.appendChild(who);
+
+    row.append(title, pair, fac);
+    $("bars").appendChild(row);
+  });
+}
+
+function renderVs() {
+  const g = avg("gpu", "genTps"), c = avg("cpu", "genTps");
+  const circle = $("vsCircle");
+  circle.classList.remove("hot", "cold");
+  if (g == null || c == null) { setText("vsNum", "—"); setText("vsText", "Sin datos todavía"); return; }
+  const s = g / c;
+  const gpuWins = s >= 1;
+  setText("vsNum", fmt(gpuWins ? s : 1 / s, 1) + "×");
+  circle.classList.add(gpuWins ? "hot" : "cold");
+  $("vsText").innerHTML = gpuWins
+    ? "La <b>GPU</b> genera<br>más rápido que la CPU"
+    : "La <b>CPU</b> genera<br>más rápido que la GPU";
+}
+
+function renderTable() {
+  const tb = document.querySelector("#histTable tbody");
+  tb.innerHTML = "";
+  $("histEmpty").classList.toggle("hidden", state.history.length > 0);
+  $("histTable").classList.toggle("hidden", state.history.length === 0);
+  $("histCaption").classList.toggle("hidden", state.history.length === 0);
+
+  state.history.slice().reverse().forEach(h => {
+    const tr = document.createElement("tr");
+    const cells = [
+      [h.n, ""], [h.model, ""], [fmt(h.gpu.genTps, 1), "g"], [fmt(h.cpu.genTps, 1), "c"],
+      [h.gpu.genTps && h.cpu.genTps ? fmt(h.gpu.genTps / h.cpu.genTps, 1) + "×" : "—", ""]
+    ];
+    cells.forEach(([v, cls]) => { const td = document.createElement("td"); td.textContent = v; if (cls) td.className = cls; tr.appendChild(td); });
+    tb.appendChild(tr);
+  });
+
+  const box = $("stats");
+  box.innerHTML = "";
+  if (!state.history.length) return;
+  const gs = state.history.map(h => h.gpu.genTps).filter(Boolean);
+  const cs = state.history.map(h => h.cpu.genTps).filter(Boolean);
+  const stat = (k, v) => {
+    const d = document.createElement("div");
+    d.className = "m";
+    const a = document.createElement("div"); a.className = "k"; a.textContent = k;
+    const b = document.createElement("div"); b.className = "v"; b.textContent = v;
+    d.append(a, b);
+    box.appendChild(d);
+  };
+  stat("GPU · mejor generación", fmt(Math.max(...gs), 0) + " t/s");
+  stat("CPU · mejor generación", fmt(Math.max(...cs), 0) + " t/s");
+  stat("Ejecuciones", state.history.length);
+}
+
+function renderChart() {
+  const svg = $("chart");
+  const W = 640, H = 260, L = 52, R = 16, T = 16, B = 34;
+  const log = $("logScale").checked;
+  svg.innerHTML = "";
+  const ns = "http://www.w3.org/2000/svg";
+  const el = (tag, attrs, text) => {
+    const e = document.createElementNS(ns, tag);
+    Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+    if (text != null) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  };
+
+  const cs = getComputedStyle(document.documentElement);
+  const C = { muted: cs.getPropertyValue("--muted").trim(), grid: cs.getPropertyValue("--border").trim(), gpu: cs.getPropertyValue("--gpu").trim(), cpu: cs.getPropertyValue("--cpu").trim() };
+  const data = state.history;
+  if (!data.length) {
+    el("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: C.muted, "font-size": 13 }, "Sin datos");
+    return;
+  }
+
+  const vals = data.flatMap(h => [h.gpu.genTps, h.cpu.genTps]).filter(v => v > 0);
+  const maxV = Math.max(...vals) * 1.1;
+  const minV = log ? Math.max(1, Math.min(...vals) * 0.8) : 0;
+  const sy = v => {
+    const t = log ? (Math.log10(Math.max(v, minV)) - Math.log10(minV)) / (Math.log10(maxV) - Math.log10(minV))
+                  : (v - minV) / (maxV - minV);
+    return H - B - t * (H - T - B);
+  };
+  const sx = i => data.length === 1 ? (L + W - R) / 2 : L + i * (W - L - R) / (data.length - 1);
+
+  for (let k = 0; k <= 4; k++) {
+    const v = log ? Math.pow(10, Math.log10(minV) + k * (Math.log10(maxV) - Math.log10(minV)) / 4) : minV + k * (maxV - minV) / 4;
+    const y = sy(v);
+    el("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: C.grid, "stroke-width": 1 });
+    el("text", { x: L - 8, y: y + 4, "text-anchor": "end", fill: C.muted, "font-size": 11 }, v < 0.5 ? "0" : fmt(v, v >= 100 ? 0 : 1));
+  }
+  data.forEach((h, i) => el("text", { x: sx(i), y: H - 12, "text-anchor": "middle", fill: C.muted, "font-size": 11 }, "#" + h.n));
+
+  [["gpu", C.gpu], ["cpu", C.cpu]].forEach(([side, color]) => {
+    const pts = data.map((h, i) => [sx(i), sy(h[side].genTps || minV)]);
+    if (pts.length > 1) el("polyline", { points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: color, "stroke-width": 2.5, "stroke-linejoin": "round" });
+    pts.forEach((p, i) => {
+      el("circle", { cx: p[0], cy: p[1], r: 4.5, fill: color });
+      el("text", { x: p[0], y: p[1] - 9, "text-anchor": "middle", fill: color, "font-size": 11, "font-weight": 600 }, fmt(data[i][side].genTps, 0));
+    });
+  });
+}
+
+function renderAll() { renderVs(); renderCompare(); renderTable(); renderChart(); }
+
+/* ---------------------------------------------------------------- resumen para entregar */
+
+function summaryText() {
+  if (!state.history.length) return "";
+  const rows = state.history.map(h => `| ${h.n} | ${h.model} | ${fmt(h.gpu.genTps, 1)} | ${fmt(h.cpu.genTps, 1)} | ${fmt(h.gpu.genTps / h.cpu.genTps, 1)}× |`);
+  const g = avg("gpu", "genTps"), c = avg("cpu", "genTps");
+  return [
+    "## Benchmark llama-aiple: GPU vs CPU",
+    "",
+    "| # | Modelo | Generación GPU (tokens/s) | Generación CPU (tokens/s) | Aceleración |",
+    "|---|---|---|---|---|",
+    ...rows,
+    "",
+    `Generación (promedio): GPU ${fmt(g, 1)} tokens/s, CPU ${fmt(c, 1)} tokens/s; la GPU escribe ${fmt(g / c, 1)} veces más rápido.`,
+    `Espera inicial hasta el primer token (promedio): GPU ${fmt(avg("gpu", "ttft"), 2)} s, CPU ${fmt(avg("cpu", "ttft"), 2)} s.`
+  ].join("\n");
+}
+
+async function copySummary() {
+  const text = summaryText();
+  const btn = $("copyButton");
+  if (!text) { btn.textContent = "Sin datos que copiar"; setTimeout(() => { btn.textContent = "Copiar resumen"; }, 1600); return; }
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    const ta = document.createElement("textarea");
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e2) { /* sin portapapeles */ }
+    ta.remove();
+  }
+  btn.textContent = "¡Copiado!";
+  setTimeout(() => { btn.textContent = "Copiar resumen"; }, 1600);
+}
+
+/* ---------------------------------------------------------------- ayuda flotante */
+
+function setHelp(open) {
+  $("helpPanel").classList.toggle("closed", !open);
+  $("helpFab").classList.toggle("open", open);
+  $("helpFab").textContent = open ? "×" : "?";
+  $("helpFab").setAttribute("aria-expanded", String(open));
+}
+
+/* ---------------------------------------------------------------- tema */
+
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $("themeBtn").textContent = theme === "dark" ? "☀ Claro" : "🌙 Oscuro";
+  try { localStorage.setItem("llama-vs-theme", theme); } catch (e) { /* sin almacenamiento */ }
+  renderChart();
+}
+
+/* ---------------------------------------------------------------- arranque */
+
+function init() {
+  loadSettings();
+  buildCards();
+
+  SIDES.forEach(s => {
+    $("url-" + s).value = state.urls[s];
+    $("url-" + s).addEventListener("change", e => { state.urls[s] = e.target.value.trim() || DEFAULT_URLS[s]; saveSettings(); refreshHealth(); });
+  });
+
+  const chips = $("presets");
+  PRESETS.forEach(p => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "chip"; b.textContent = p.name;
+    b.addEventListener("click", () => { $("prompt").value = p.text; $("maxTokens").value = String(p.max); });
+    chips.appendChild(b);
+  });
+  $("prompt").value = PRESETS[0].text;
+
+  $("runButton").addEventListener("click", runBenchmark);
+  $("stopButton").addEventListener("click", () => { if (state.abort) state.abort.abort(); });
+  $("clearButton").addEventListener("click", () => { state.history = []; SIDES.forEach(resetCard); setText("vsRun", ""); renderAll(); });
+  $("copyButton").addEventListener("click", copySummary);
+  $("logScale").addEventListener("change", renderChart);
+  $("model").addEventListener("change", refreshHealth);
+
+  $("themeBtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+  $("helpFab").addEventListener("click", () => setHelp($("helpPanel").classList.contains("closed")));
+  $("helpClose").addEventListener("click", () => setHelp(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape") setHelp(false); });
+
+  let saved = null;
+  try { saved = localStorage.getItem("llama-vs-theme"); } catch (e) { /* claro por defecto */ }
+  document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light";
+  $("themeBtn").textContent = saved === "dark" ? "☀ Claro" : "🌙 Oscuro";
+
+  renderAll();
+  refreshHealth();
+  setInterval(() => { if (!state.running) refreshHealth(); }, 8000);
+}
+
+init();
+</script>
+</body>
+</html>
