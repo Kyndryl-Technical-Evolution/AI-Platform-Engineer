@@ -1,8 +1,8 @@
 # Clase 4 · Imágenes con GPU
 
-**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 4 de 6 · ~20 minutos (comparte la hora con la sesión 5)**
+**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 4 de 7 · ~20 minutos (comparte la hora con la sesión 5)**
 
-Hoy no construyes nada: **descargas** las imágenes ya preparadas (`llama-aiple` en versión GPU y CPU, y `open-web-aiple`), las ejecutas y **mides cuánto más rápida es la GPU**. La sesión 5 (Docker Compose y MCP) usa las mismas imágenes.
+Hoy no construyes nada: **descargas** las imágenes ya preparadas (`llama-aiple` en versión GPU y CPU, y `open-web-aiple`), las ejecutas y **mides cuánto más rápida es la GPU**. La sesión 5 (Docker Compose) usa las mismas imágenes.
 
 ## Qué lograrás
 
@@ -62,11 +62,11 @@ Sin GPU, entrega la medición en CPU. Las capturas no deben mostrar tokens ni co
 
 ## Próxima sesión
 
-**Clase 5 · Docker Compose y MCP**, a continuación. **No cierres nada:** deja los contenedores, la red `kyndryl-network` y `tools/llama/models`.
+**Clase 5 · Docker Compose**, a continuación. Antes de empezar, elimina los contenedores y la red (`docker rm -f llama-gpu llama-cpu ow-aiple` y `docker network rm kyndryl-network`): la red la crea Compose. **Se quedan las imágenes** y `tools/llama/models`.
 
 ## Seguridad
 
 - El driver no se mete en la imagen.
 - Una imagen con CUDA pesa varios GB: revisa el tamaño antes de publicarla.
 - En equipos compartidos limita con `--gpus device=0`.
-- La sesión 6 profundiza: escaneo, usuarios no root y secretos.
+- La sesión 7 profundiza: escaneo, usuarios no root y secretos.

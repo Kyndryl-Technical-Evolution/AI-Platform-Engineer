@@ -158,7 +158,7 @@ Ejecuta solo `llama-cpu` y `ow-aiple` (sin `--gpus` y con `OPENAI_API_BASE_URLS=
 
 ## Limpieza
 
-**No la hagas todavía:** la sesión 5 reutiliza las imágenes, la red y `tools/llama/models`. Al terminar las dos sesiones:
+**Al terminar, elimina los contenedores y la red:** en la sesión 5 la red la crea Compose. **Las imágenes y tus modelos se quedan**: no ejecutes `docker rmi`.
 
 ```bash
 docker rm -f llama-gpu llama-cpu ow-aiple

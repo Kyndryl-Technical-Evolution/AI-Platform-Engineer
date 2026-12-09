@@ -1,6 +1,6 @@
 # Clase 1 · Docker Essentials
 
-**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 1 de 6**
+**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 1 de 7**
 
 Esta sesión refresca los fundamentos de Docker y termina con una aplicación de IA real corriendo en tu equipo: **Open WebUI**. Esa misma imagen evolucionará durante todo el módulo.
 

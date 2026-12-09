@@ -1,6 +1,6 @@
 # Clase 2 · Creación de imágenes
 
-**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 2 de 6 · Duración: 1 hora**
+**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 2 de 7 · Duración: 1 hora**
 
 La sesión dura **1 hora**: 45 minutos de clase (teoría y lab guiado) y 15 minutos de KodeKloud. La versión 1.1, la exportación y el resto del lab de KodeKloud los completas **en casa**.
 

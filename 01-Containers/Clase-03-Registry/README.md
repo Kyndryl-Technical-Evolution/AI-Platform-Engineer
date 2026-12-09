@@ -1,6 +1,6 @@
 # Clase 3 · Customización y registries
 
-**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 3 de 6 · Duración: 1 hora**
+**AI Platform Engineering · Módulo 1: Contenedores para IA · Sesión 3 de 7 · Duración: 1 hora**
 
 En la sesión 2 construiste tus imágenes. Hoy las llevas a un nivel de **artefacto profesional**: customizas `open-webui-curso` (marca, idioma, registro cerrado, trazabilidad y `HEALTHCHECK`), le asignas **versiones** y la **publicas en un registry** (Docker Hub, GitHub, Azure ACR o AWS ECR: tú eliges) con la versión `1.3-<tu-nombre>`.
 
@@ -102,4 +102,4 @@ Revisa que las capturas **no muestren tokens ni contraseñas**.
 - **Nunca** pongas credenciales en un Dockerfile, ni en `ENV` ni en `ARG`: quedan en el historial de la imagen.
 - Las credenciales del registry solo se escriben en `docker login`, no con `-p` (quedan en el historial del shell).
 - Usa permisos mínimos (solo `push`/`pull` del repositorio necesario) y **no uses el admin user fuera del laboratorio**.
-- En la **sesión 6** profundizamos: secretos, escaneo de la imagen antes de publicarla y firma.
+- En la **sesión 7** profundizamos: secretos, escaneo de la imagen antes de publicarla y firma.
