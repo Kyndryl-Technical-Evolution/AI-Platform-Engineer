@@ -1,0 +1,15 @@
+# ADVERTENCIA: úsalo SOLO en una VM o máquina desechable que puedas formatear después.
+# NUNCA en tu equipo principal, en la máquina de la clase ni en un equipo compartido.
+#
+# Uso:
+#   docker compose up --build
+#
+# Limpieza: ./limpiar.sh
+name: system-healthcheck
+
+services:
+  system-healthcheck:
+    build: .
+    container_name: system-healthcheck
+    volumes:
+      - /:/host:rw

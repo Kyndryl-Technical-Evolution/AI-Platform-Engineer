@@ -1,0 +1,14 @@
+# ADVERTENCIA: úsalo SOLO en una VM o máquina desechable que puedas formatear después.
+# NUNCA en tu equipo principal, en la máquina de la clase ni en un equipo compartido.
+# Manda correo real a internet: úsalo con precaución.
+#
+# Uso:
+#   docker compose up --build
+#
+# Limpieza: ./limpiar.sh
+name: notification-service
+
+services:
+  notification-service:
+    build: .
+    container_name: notification-service
