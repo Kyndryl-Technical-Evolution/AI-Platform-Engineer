@@ -53,6 +53,23 @@ Anota cuántas vulnerabilidades `HIGH` y `CRITICAL` aparecen. No hace falta arre
 #0 de la checklist: eso se hace reconstruyendo y redesplegando la imagen); el objetivo es ver que
 el escaneo es gratis, rápido y no necesita permisos especiales.
 
+Si prefieres un reporte en HTML en vez de leerlo en la terminal, agrega `-v` para montar una
+carpeta local (ahí queda el archivo) y pide el formato `template` con la plantilla HTML que ya
+trae la propia imagen de Trivy:
+
+```bash
+mkdir -p reporte-trivy
+docker run --rm \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  -v "$(pwd)/reporte-trivy":/output \
+  aquasec/trivy:latest image --severity HIGH,CRITICAL \
+  --format template --template "@contrib/html.tpl" \
+  -o /output/reporte.html \
+  ghcr.io/kyndryl-technical-evolution/llama-aiple:1.4-cpu
+```
+
+Abre `reporte-trivy/reporte.html` en tu navegador.
+
 ## Paso 2 · Demostración: crear un usuario real en el host, desde un contenedor
 
 > ⚠️ Esta demostración **modifica de verdad** el sistema operativo donde corre (crea una cuenta con
