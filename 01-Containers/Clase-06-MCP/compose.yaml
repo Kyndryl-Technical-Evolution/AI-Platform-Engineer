@@ -8,7 +8,7 @@ services:
     ports:
       - "8081:8080"
     volumes:
-      - ./llama/models:/models
+      - ~/aiple/llama/models:/models
     healthcheck:
       test: ["CMD", "curl", "-fs", "http://localhost:8080/health"]
       interval: 15s
@@ -24,7 +24,7 @@ services:
     ports:
       - "9002:8080"
     environment: 
-      JIRA_URL: "${JIRA_URL:-https://redhat.atlassian.net}" 
+      #JIRA_URL: "${JIRA_URL:-https://redhat.atlassian.net}" 
       JIRA_USERNAME: "${JIRA_USERNAME:-}"
       JIRA_API_TOKEN: "${JIRA_API_TOKEN:-}"
     networks: [kyndryl-network]
@@ -33,11 +33,13 @@ services:
     image: ghcr.io/kyndryl-technical-evolution/open-web-aiple:1.4
     container_name: ow-aiple
     ports:
-      - "3002:8080"
+      - "80:8080"
     volumes:
-      - ./open-web/data:/app/backend/data
+      - ~/aiple/open-web/data:/app/backend/data
     environment: 
       WEBUI_SECRET_KEY: "cambia-esto-por-un-valor-aleatorio-largo" 
+      OPENAI_API_BASE_URLS: "http://llama:8080/v1;https://api.openai.com/v1"
+      OPENAI_API_KEYS: ";"
       TOOL_SERVER_CONNECTIONS: '[{"type":"mcp","url":"http://jira-mcp:8080/mcp","path":"","auth_type":"none","key":"","config":{"enable":true},"info":{"id":"jira-red-hat","name":"Jira (Red Hat)","description":"Consulta de tickets de Jira, solo lectura"}}]'
     restart: on-failure:3
     depends_on:
